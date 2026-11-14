@@ -315,6 +315,8 @@ Mat gLinesData, gLinesInfo, gYstdData, gHigData, gLowData, gOpenData, gCloseData
 //@ use m<key> to creat a mark with the name <key>
 //@ use '<key> to load the <key>_mark
 std::map<char, int> mark;   //@ key->dtlsIdx
+#define         DEF_LAST_MARK_POS  (-1)
+static int      last_mark_pos = DEF_LAST_MARK_POS;
 
 
 #define DAILY_PANEL_W       (MAX_DAILY_CNT+60)
@@ -3329,6 +3331,7 @@ int _doDefault(char c)
             }
             break ;
         case 'R':
+            last_mark_pos = DEF_LAST_MARK_POS;
             digtFuncIdx = 2 ;
             scale = 1 ;
             RESET_SWITCHER_STATUS(&sysSwitchers,AUTO_FIT) ;
@@ -3843,10 +3846,13 @@ int main( int argc, char** argv )
         if (GET_SWITCHER_STATUS(sysSwitchers,LOAD_MARK)) {
             assert(GET_SWITCHER_STATUS(sysSwitchers,LOCK_SCREEN));
             if(mark.find(_c) != mark.end()) {
+                if(_c=='\'' && mark[_c] == dtlsIdx && last_mark_pos != DEF_LAST_MARK_POS) {
+                    mark[_c] = last_mark_pos;
+                }
                 if(mark[_c] != dtlsIdx) {
-                    int new_idx = mark[_c];
-                    mark['\''] = dtlsIdx;   //@ update last_mark
-                    dtlsIdx = new_idx;
+                    last_mark_pos = dtlsIdx;
+                    mark['\''] = mark[_c];
+                    dtlsIdx = mark[_c];
                     if (dataRangeStart > dtlsIdx) {
                         dataRangeStart = dtlsIdx;
                         calc_data_range(false, false, false);
