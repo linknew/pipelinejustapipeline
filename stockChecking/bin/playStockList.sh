@@ -350,7 +350,7 @@ do
         if ((_cmdCode & _cmdCodeBG)) ; then
             $_showStock &
         else
-            $_showStock
+            $_showStock || stop_at_this_one=1
         fi
     fi
 
@@ -394,6 +394,9 @@ do
     #kill hotData retirving task
     killGetDataTask
     showMsg "*[$_code] DONE\n" >&2
+
+    #@ stop at this one
+    [[ $stop_at_this_one -eq 1 ]] && break
 
 done
 

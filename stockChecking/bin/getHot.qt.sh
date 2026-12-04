@@ -43,8 +43,8 @@ awk -F '[~/]' -v date=$DATE -v time=$TIME       \
 awk -v home=$HOME -v code=$CODE_ORG  \
     '
     {
-        fn = home "/StockData/" code ".html.org.hot";
-        print  $0 > fn;
+#       fn = home "/StockData/" code ".html.org.hot";
+#       print  $0 > fn;
         print  $0;
     }
     '

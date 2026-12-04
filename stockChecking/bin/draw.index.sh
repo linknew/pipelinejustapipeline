@@ -5,7 +5,7 @@ Usage()
     echo -en "
     Usage:
 
-        $(basename $0) [-gen] [--update] [-group=<n_group1>,<n_group2>,...]
+        $(basename $0) [-gen] [-update] [-group=<n_group1>,<n_group2>,...]
 
         -gen:	gen index data
         -group:	specify each group numbers

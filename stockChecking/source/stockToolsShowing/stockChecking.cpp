@@ -277,12 +277,12 @@ static digtFuncPt digtFuncList[] = {                // this struct for 0~9(digit
 
 static unsigned int     sysSwitchers = 0 ;
 static unsigned int     baseLineSwitchers = (3<<2) ;        // if (MAX_LINES > sizeof(int)*8), this maybe take you to a fault!!
-static unsigned int     linesSwitchers = (0xffff & (~((1<<1)|(1<<6)|(1<<7)|(1<<8)|(1<<9))));   // comments here, same with above line's!!
-static unsigned int     indexSwitchers = ((1<<0)|(1<<4));   // rsi6 & pwri12
+static unsigned int     linesSwitchers = (0xffff & (~((1<<1)|(1<<6)|(1<<7)/*|(1<<8)*/|(1<<9))));   // comments here, same with above line's!!
+static unsigned int     indexSwitchers = (/*(1<<0)|*/(1<<4));   // rsi6 & macd
 
-static unsigned char    digtFuncIdx = 2 ;
+static unsigned char    digtFuncIdx = 1 ;
 static int              scale = 1 ;     // for x-coordinates
-static int              idxFocusedLine = 0;
+static int              idxFocusedLine = 8;
 static int              dataFixType = DATA_FIX_TYPE_BACKWARD ;
 static double           rsiFuture6 = 0.0 ;
 static double           pwriFuture12 = 0.0 ;
@@ -3332,7 +3332,8 @@ int _doDefault(char c)
             break ;
         case 'R':
             last_mark_pos = DEF_LAST_MARK_POS;
-            digtFuncIdx = 2 ;
+            digtFuncIdx = 1 ;
+            idxFocusedLine = 8;
             scale = 1 ;
             RESET_SWITCHER_STATUS(&sysSwitchers,AUTO_FIT) ;
             gPanelH = MAX_WIN_HEIGHT/2; gPanelW = MAX_WIN_WIDTH/2;

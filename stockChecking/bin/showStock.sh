@@ -28,7 +28,7 @@ done
 doExit()
 {
     rm -rf .t.$$ 2>/dev/null
-    [[ $1 != 0 ]] && kill -s SIGQUIT $PPID
+    [[ $1 != 0 && $1 != 2 ]] && kill -s SIGQUIT $PPID
     exit $1
 }
 
@@ -76,10 +76,12 @@ do
         5.wait to up
         6.need focus
         r.replay
+        x.quit
         q.others" >/dev/tty
         read -s -n1 x </dev/tty
         echo "---" >/dev/tty
         [[ $x == r ]] && continue
+        [[ $x == 'x' ]] && doExit 2
         echo $_stockCode $_stockName '['$x']   @['$(date "+%Y-%m-%d %H:%M:%S")']' >> $_classFile
     fi
 
