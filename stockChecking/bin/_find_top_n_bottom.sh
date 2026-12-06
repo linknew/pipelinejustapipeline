@@ -521,12 +521,63 @@
 #
 
 
-drop_limit=0.50                 #
-jump_limit=0.99                 #
-sml_wave=0.1                    # 10%
-big_wave=0.3                    # 30%
+drop_limit_def=0.50                 #
+jump_limit_def=0.99                 #
+sml_wave_def=0.1                    # 10%
+big_wave_def=0.3                    # 30%
+filename_def=gold/.t22.segData.lvl6.top500
+code_pat_def=^
 
-grep "${1:-600900}"   gold/.t22.segData.lvl6.top500  |          #cat; exit;
+
+usage() {
+    echo -en "\nUsage:\
+              \n\t$(basename $0) <filename> <code_pat> [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>]\
+              \n\t$(basename $0) <filename>            [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>]\
+              \n\t$(basename $0)                       [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>]\
+              \n\
+              \nDefault:\
+              \n\t$(basename $0)\t\t\t\\\
+              \n\t\tgold/.t22.segData.lvl6.top500\t\\\
+              \n\t\t^\t\t\t\t\\\
+              \n\t\t-bw=$big_wave_def\t\t\t\t\\\
+              \n\t\t-sw=$sml_wave_def\t\t\t\t\\\
+              \n\t\t-dl=$drop_limit_def\t\t\t\\\
+              \n\t\t-jl=$jump_limit_def\
+              \n\n" >&2
+}
+
+
+args=0
+for i in "$@"
+do
+    case "$i" in
+    -bw=*) big_wave=${i#*=};;
+    -sw=*) sml_wave=${i#*=};;
+    -dl=*) drop_limit=${i#*=};;
+    -jl=*) jump_limit=${i#*=};;
+       -*) usage; exit;;
+        *) argv[$((args++))]=$i;;
+    esac
+done
+
+[[ ${#argv[@]} -ge 3 ]] && { usage; exit; }
+filename=${argv[0]:-$filename_def}
+code_pat=${argv[1]:-$code_pat_def}
+big_wave=${big_wave:-$big_wave_def}
+sml_wave=${sml_wave:-$sml_wave_def}
+drop_limit=${drop_limit:-$drop_limit_def}
+jump_limit=${jump_limit:-$drop_limit_def}
+
+
+echo -en "\n# drop_limit = $drop_limit\
+          \n# jump_limit = $jump_limit\
+          \n# big_wave   = $big_wave\
+          \n# sml_wave   = $sml_wave\
+          \n# code_pat   = $code_pat\
+          \n# filename   = $filename\
+          \n"
+
+grep "$code_pat"   $filename    |          #cat; exit;
 awk -v DL=$drop_limit           \
     -v JL=$jump_limit           \
     -v LW=$sml_wave             \
