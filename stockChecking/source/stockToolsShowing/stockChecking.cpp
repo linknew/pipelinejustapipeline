@@ -47,6 +47,7 @@
 #define HOT_DATA_DAYS           (1)
 #define FORECAST_DATA_DAYS      (MONTH_DAYS*6+1)
 #define MAX_DAYS_NUM            (HISTORY_DATA_DAYS+HOT_DATA_DAYS+FORECAST_DATA_DAYS)
+static int moving_steps = MONTH_DAYS;
 
 #define MAX_WIN_WIDTH           (1920)
 #define MAX_WIN_HEIGHT          (1080-40)
@@ -216,8 +217,14 @@ enum SYS_SWITCH_KEY{
     AUTO_FIT,
     SET_MARK,
     LOAD_MARK,
-    DRAW_KLINE                  //@ show kline(open/close/high/low) to instead of smooth kline-0
+    DRAW_KLINE,                 //@ show kline(open/close/high/low) to instead of smooth kline-0
+
+    AT_FUNCTIONs,               //@ select sub_functions
+    SET_STEP,                   //@ subfunction set_setp
+    MATCH,                      //@ subfunction match
 } ;
+#define IS_IDLE()       (sysSwitchers == 0)
+#define IS_LOCKING()    (GET_SWITCHER_STATUS(sysSwitchers, LOCK_SCREEN) == 1)
 
 /* declare for daily */
 enum DAILY_DATA_TYPE{
@@ -242,6 +249,16 @@ enum DAILY_DATA_TYPE{
 
     NUMBERS_OF_DAILY_DATA_TYPE
 } ;
+
+/* key */
+enum KEY_CODE {
+    KEY_ESC     = 27,
+    KEY_SLASH   = 47,   KEY_MATCH = KEY_SLASH,
+    KEY_s       = 115,  KEY_SET_STEP = KEY_s,       KEY_SET_STEP_SEASON = KEY_s,
+    KEY_y       = 121,  KEY_SET_STEP_YEAR = KEY_y,
+    KEY_m       = 109,  KEY_SET_STEP_MONTH = KEY_m,
+    KEY_w       = 119,  KEY_SET_STEP_WEEK = KEY_w,
+};
 
 using namespace cv;
 using namespace std;
@@ -340,6 +357,9 @@ static double   gDailyClose, gDailyHigh, gDailyLow, gDailyVolume, gDailyValue, g
 #ifdef THREAD_SUPPORT
 static          pthread_mutex_t  gMutex ;
 #endif
+
+//@ for error message
+static std::vector<std::string> err_info;
 
 inline void CLEAN_SWITCHERS(unsigned int* switcher )
 {
@@ -2719,12 +2739,22 @@ void _doRefreshView(void)
             : (dataFixType == DATA_FIX_TYPE_BACKWARD)
                 ? s << " [Backward Fixing]"
                 : 1 ;*/
-        if(GET_SWITCHER_STATUS(sysSwitchers,AUTO_FIT)) s << " [Auto Fit]" ;
-        if(GET_SWITCHER_STATUS(sysSwitchers,SET_MARK)) s << " [Marking]";
-        if(GET_SWITCHER_STATUS(sysSwitchers,LOAD_MARK)) s << " [Marker]";
+        if(GET_SWITCHER_STATUS(sysSwitchers,AUTO_FIT))      s << " [Auto Fit]" ;
+        if(GET_SWITCHER_STATUS(sysSwitchers,SET_MARK))      s << " [Marking]";
+        if(GET_SWITCHER_STATUS(sysSwitchers,LOAD_MARK))     s << " [Marker]";
+        if(GET_SWITCHER_STATUS(sysSwitchers, AT_FUNCTIONs)) s << " [@ing]";
+        if(GET_SWITCHER_STATUS(sysSwitchers, MATCH))        s << " [Matching]";
         if(GET_SWITCHER_STATUS(indexSwitchers,DATA_TYPE_RSI_CUSTOM - DATA_TYPE_RSI6)) s << " [RSI_CUSTOM:" << rsiCustom <<"]";
         if(GET_SWITCHER_STATUS(indexSwitchers,DATA_TYPE_PWRI_CUSTOM - DATA_TYPE_RSI6)) s << " [PWRI_CUSTOM:" << pwriCustom <<"]";
         if(GET_SWITCHER_STATUS(indexSwitchers,DATA_TYPE_XCGI_CUSTOM - DATA_TYPE_RSI6)) s << " [XCGI_CUSTOM:" << xcgAvgICustom <<"]";
+        if(GET_SWITCHER_STATUS(sysSwitchers, LOCK_SCREEN) && !GET_SWITCHER_STATUS(sysSwitchers, SET_STEP)) s << " [Steps: " << moving_steps << "]";
+        if(GET_SWITCHER_STATUS(sysSwitchers, SET_STEP))     s << " [Stepping]";
+        if(err_info.size()) {
+            s << " [Error ";
+            for(i=0; i<err_info.size(); i++) s << "/ " << err_info[i] << " ";
+            s << "]";
+            err_info.clear();
+        }
         putText( gTopStatus_view, s.str(), Point(0,22), 0, 0.4, Scalar(200,200,200), 0, LINE_AA );
 
         s.str("") ;
@@ -3310,6 +3340,12 @@ int _doDefault(char c)
             }
             SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
             break ;
+        case '@':
+            if (GET_SWITCHER_STATUS(sysSwitchers,LOCK_SCREEN)) {
+                SET_SWITCHER_STATUS(&sysSwitchers, AT_FUNCTIONs);
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            break;
         case 'm':
             if(GET_SWITCHER_STATUS(sysSwitchers,LOCK_SCREEN)){
                 SET_SWITCHER_STATUS(&sysSwitchers, SET_MARK) ;
@@ -3332,6 +3368,7 @@ int _doDefault(char c)
             break ;
         case 'R':
             last_mark_pos = DEF_LAST_MARK_POS;
+            moving_steps = MONTH_DAYS;
             digtFuncIdx = 1 ;
             idxFocusedLine = 8;
             scale = 1 ;
@@ -3491,7 +3528,7 @@ int _doDefault(char c)
         case 'L':
             {
                 if(GET_SWITCHER_STATUS(sysSwitchers,LOCK_SCREEN)){
-                    int step = (c == 'l') ? 1 : MONTH_DAYS ;
+                    int step = (c == 'l') ? 1 : moving_steps ;
                     if(dtlsIdx == gLinesData.cols-1) break ;
 
                     if(dtlsIdx == dataRangeEnd-1){
@@ -3519,7 +3556,7 @@ int _doDefault(char c)
         case 'H':
             {
                 if(GET_SWITCHER_STATUS(sysSwitchers,LOCK_SCREEN)){
-                    int step = (c == 'h') ? 1 : MONTH_DAYS ;
+                    int step = (c == 'h') ? 1 : moving_steps ;
                     if(dtlsIdx == 0) break ;
 
                     if(dtlsIdx == dataRangeStart){
@@ -3615,6 +3652,20 @@ uint64_t get_timestamp_ms()
     ).count();
 }
 
+void update_err (
+    bool            clear,
+    const char*     err
+    )
+{
+    if (clear) {
+        err_info.clear();
+    }
+    else {
+        assert(err && "err must NOT be null");
+        err_info.push_back(err);
+    }
+}
+
 int main( int argc, char** argv )
 {
 #if THREAD_SUPPORT
@@ -3645,7 +3696,7 @@ int main( int argc, char** argv )
      */
 
     /* parsing arguments */
-    for(int _i = 1; _i < argc; _i++){
+    for(int _i = 1; _i < argc; _i++) {
         if (string(argv[_i]) == "--help"){
             cerr << endl << "Usage: " << endl << argv[0] << " [--print | --printLastOne --printLastN=<N>] [--showDaily] [--winOrder] [--fixType F/B/N] stockName stockCode hisDataFile hisDataRecNum hotDataFile hotDataRecNum" << endl << endl ;
             return 0 ;
@@ -3844,7 +3895,7 @@ int main( int argc, char** argv )
             continue;
         }
 
-        if (GET_SWITCHER_STATUS(sysSwitchers,LOAD_MARK)) {
+        else if (GET_SWITCHER_STATUS(sysSwitchers,LOAD_MARK)) {
             assert(GET_SWITCHER_STATUS(sysSwitchers,LOCK_SCREEN));
             if(mark.find(_c) != mark.end()) {
                 if(_c=='\'' && mark[_c] == dtlsIdx && last_mark_pos != DEF_LAST_MARK_POS) {
@@ -3866,6 +3917,70 @@ int main( int argc, char** argv )
             }
             if(_c > 0) {
                 TOGGLE_SWITCH(&sysSwitchers, LOAD_MARK) ;
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            continue;
+        }
+
+        else if (GET_SWITCHER_STATUS(sysSwitchers, AT_FUNCTIONs)) {
+            if (_c == KEY_SET_STEP) {
+                TOGGLE_SWITCH(&sysSwitchers, AT_FUNCTIONs);
+                SET_SWITCHER_STATUS(&sysSwitchers, SET_STEP) ;
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else if (_c == KEY_MATCH) {
+                TOGGLE_SWITCH(&sysSwitchers, AT_FUNCTIONs);
+                SET_SWITCHER_STATUS(&sysSwitchers, MATCH) ;
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else if (_c == KEY_ESC) {
+                TOGGLE_SWITCH(&sysSwitchers, AT_FUNCTIONs);
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else if (_c > 0) {
+                update_err(0, "invalid key for AT_FUNCTIONs");
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else {
+                ;
+            }
+            continue;
+        }
+
+        else if (GET_SWITCHER_STATUS(sysSwitchers, SET_STEP)) {
+            if (_c == KEY_SET_STEP_YEAR) {
+                moving_steps = YEAR_DAYS;
+                TOGGLE_SWITCH(&sysSwitchers, SET_STEP);
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else if (_c == KEY_SET_STEP_SEASON) {
+                moving_steps = SEASON_DAYS;
+                TOGGLE_SWITCH(&sysSwitchers, SET_STEP);
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else if (_c == KEY_SET_STEP_MONTH) {
+                moving_steps = MONTH_DAYS;
+                TOGGLE_SWITCH(&sysSwitchers, SET_STEP);
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else if (_c == KEY_SET_STEP_WEEK) {
+                moving_steps = WEEK_DAYS;
+                TOGGLE_SWITCH(&sysSwitchers, SET_STEP);
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else if (_c >0) {
+                update_err(0, "must be y/s/m/w");
+                SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
+            }
+            else {
+                ;
+            }
+            continue;
+        }
+
+        else if (GET_SWITCHER_STATUS(sysSwitchers, MATCH)) {
+            if (_c > 0) {
+                TOGGLE_SWITCH(&sysSwitchers, MATCH);
                 SET_SWITCHER_STATUS(&sysSwitchers, REFRESH_VIEW) ;
             }
             continue;
