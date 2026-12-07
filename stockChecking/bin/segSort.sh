@@ -89,7 +89,8 @@ sed -n -E "$regex"${ignore:+d;}p\; $list |
         sed -E 's/[^ ]+ *//'
     else
         cat -
-    fi
+    fi      |
+    column -t
 
 doExit
 

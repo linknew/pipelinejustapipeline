@@ -39,13 +39,13 @@
 #define GAP_SECOND              (15)    // must be divd by 60
 #define MAX_DAILY_CNT           (4*3600/(GAP_SECOND)+1)
 #define WEEK_DAYS               (5)
-#define MONTH_DAYS              (22)
-#define SEASON_DAYS             (MONTH_DAYS*3)
-#define HALF_YEAR_DAYS          (MONTH_DAYS*6)
-#define YEAR_DAYS               (MONTH_DAYS*12)
+#define MONTH_DAYS              (20)
+#define SEASON_DAYS             (61)
+#define HALF_YEAR_DAYS          (121)
+#define YEAR_DAYS               (242)
 #define HISTORY_DATA_DAYS       (YEAR_DAYS*40)
 #define HOT_DATA_DAYS           (1)
-#define FORECAST_DATA_DAYS      (MONTH_DAYS*6+1)
+#define FORECAST_DATA_DAYS      (YEAR_DAYS)
 #define MAX_DAYS_NUM            (HISTORY_DATA_DAYS+HOT_DATA_DAYS+FORECAST_DATA_DAYS)
 static int moving_steps = MONTH_DAYS;
 

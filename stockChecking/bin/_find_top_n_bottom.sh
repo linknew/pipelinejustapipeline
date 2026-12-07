@@ -527,13 +527,15 @@ sml_wave_def=0.1                    # 10%
 big_wave_def=0.3                    # 30%
 filename_def=gold/.t22.segData.lvl6.top500
 code_pat_def=^
+from_def=1970-01-01
+to_def=2099-01-01
 
 
 usage() {
     echo -en "\nUsage:\
-              \n\t$(basename $0) <filename> <code_pat> [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>]\
-              \n\t$(basename $0) <filename>            [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>]\
-              \n\t$(basename $0)                       [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>]\
+              \n\t$(basename $0) <filename> <code_pat> [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>] [-from=<date>] [-to=<date>]\
+              \n\t$(basename $0) <filename>            [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>] [-from=<date>] [-to=<date>]\
+              \n\t$(basename $0)                       [-bw=<big_wave>] [-sw=<sml_wave>] [-dl=<drop_limit>] [-jl=<jump_limit>] [-from=<date>] [-to=<date>]\
               \n\
               \nDefault:\
               \n\t$(basename $0)\t\t\t\\\
@@ -542,7 +544,9 @@ usage() {
               \n\t\t-bw=$big_wave_def\t\t\t\t\\\
               \n\t\t-sw=$sml_wave_def\t\t\t\t\\\
               \n\t\t-dl=$drop_limit_def\t\t\t\\\
-              \n\t\t-jl=$jump_limit_def\
+              \n\t\t-jl=$jump_limit_def\t\t\t\\\
+              \n\t\t-from=$from_def\t\t\\\
+              \n\t\t-to=$to_def\t\t\t\\\
               \n\n" >&2
 }
 
@@ -555,6 +559,8 @@ do
     -sw=*) sml_wave=${i#*=};;
     -dl=*) drop_limit=${i#*=};;
     -jl=*) jump_limit=${i#*=};;
+  -from=*) from=${i#*=};;
+    -to=*) to=${i#*=};;
        -*) usage; exit;;
         *) argv[$((args++))]=$i;;
     esac
@@ -567,6 +573,8 @@ big_wave=${big_wave:-$big_wave_def}
 sml_wave=${sml_wave:-$sml_wave_def}
 drop_limit=${drop_limit:-$drop_limit_def}
 jump_limit=${jump_limit:-$drop_limit_def}
+from=${from:-$from_def}
+to=${to:-$to_def}
 
 
 echo -en "\n# drop_limit = $drop_limit\
@@ -575,13 +583,17 @@ echo -en "\n# drop_limit = $drop_limit\
           \n# sml_wave   = $sml_wave\
           \n# code_pat   = $code_pat\
           \n# filename   = $filename\
+          \n# from       = $from\
+          \n# to         = $to\
           \n"
 
-grep "$code_pat"   $filename    |          #cat; exit;
-awk -v DL=$drop_limit           \
-    -v JL=$jump_limit           \
-    -v LW=$sml_wave             \
-    -v BW=$big_wave             \
+grep "$code_pat"   $filename        |          #cat; exit;
+awk -v DL=$drop_limit               \
+    -v JL=$jump_limit               \
+    -v LW=$sml_wave                 \
+    -v BW=$big_wave                 \
+    -v FR=$from                     \
+    -v TO=$to                       \
     '
     #                                                           {
 
@@ -589,30 +601,52 @@ awk -v DL=$drop_limit           \
         OFMT="%.2f"
     }
 
+    function print_rslt (                   \
+        up, code,                           \
+        date_min, date_max,                 \
+        up_or_dn, min, max,                 \
+                                            \
+        a, b,                               \
+        ys, ye, ms, me, ds, de, sign,       \
+        dur, rate, rate_per_month, price    \
+        )
+    {
+        split(date_min, a, /-/);
+        split(date_max, b, /-/);
+        sign = up? "" : "-";
+        ys = up? a[1] : b[1];
+        ms = up? a[2] : b[2];
+        ds = up? a[3] : b[3];
+        ye = up? b[1] : a[1];
+        me = up? b[2] : a[2];
+        de = up? b[3] : a[3];
+        price = up? max : min;
+        dur = (ye-ys)*12*31 + (me-ms)*31 + (de-ds);
+        rate = up_or_dn*100;
+        rate_per_month = rate*31/dur;
+        printf ("%s  %s-%s-%s  %s-%s-%s  %s%.2f%%(%s%.2f%%, %ddays)  %.2f\n",
+                code, ys, ms, ds, ye, me, de, sign, rate_per_month, sign, rate, dur, price);
+    }
+
     /^\s*#/ {
         next;
     }
 
     {
-        date  = $9;
+        need_update = 0;
         price = $13+0;
         code  = $14;
-        need_update = 0;
+        date  = $9;
+        if (date < FR || date > TO) {
+            next;
+        }
 
         if (determ_price[code]) {
             up = (max_date[code] > min_date[code]);
             determ_ok = up? price<=determ_price[code] : price>=determ_price[code];
             if (determ_ok) {
-                if (up) {
-                    printf ("%s  %s  %s  +%.2f%%  %.2f\n", code, min_date[code], max_date[code], gap[code]*100, max[code]);
-                    min[code] = 0;
-#                   print "[DBG]", "next_dn", max_date[code], min_date[code], max[code], min[code];
-                }
-                else {
-                    printf ("%s  %s  %s  -%.2f%%  %.2f\n", code, max_date[code], min_date[code], gap[code]*100, min[code]);
-                    max[code] = 0;
-#                   print "[DBG]", "next_up", min_date[code], max_date[code], min[code], max[code];
-                }
+                print_rslt(up, code, min_date[code], max_date[code], gap[code], min[code], max[code]);
+                up? min[code]=0 : max[code]=0;
                 determ_price[code] = 0;
             }
         }
@@ -649,13 +683,9 @@ awk -v DL=$drop_limit           \
     }
 
     END {
-        for (code_ in max_date) {
-            if (max_date[code_] > min_date[code_]) {
-                printf ("%s  %s  %s  +%.2f%%  %.2f\n", code_, min_date[code_], max_date[code_], gap[code_]*100, max[code_]);
-            }
-            else {
-                printf ("%s  %s  %s  -%.2f%%  %.2f\n", code_, max_date[code_], min_date[code_], gap[code_]*100, min[code_]);
-            }
+        for (code in max_date) {
+            up = (max_date[code] > min_date[code]);
+            print_rslt(up, code, min_date[code], max_date[code], gap[code], min[code], max[code]);
         }
     }
 
