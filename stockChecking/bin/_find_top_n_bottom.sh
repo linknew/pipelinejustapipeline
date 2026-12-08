@@ -678,6 +678,9 @@ awk -v DL=$drop_limit               \
             delt4_ = up_             ? max_*BW        :  min_*BW;
             delt5_ = delt3_>delt4_   ? delt4_         :  delt3_;
             determ_price[code] = up_ ? max_-delt5_    : min_+delt5_;
+            #@ fix determ_price
+            if (determ_price[code] < min_) determ_price[code] = min_;
+            if (determ_price[code] > max_) determ_price[code] = max_;
 #           print "[DBG] code=" code, "determ_price[code]=" determ_price[code], "up=" up_;
         }
     }
